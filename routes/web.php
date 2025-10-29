@@ -75,11 +75,14 @@ Route::get('sa/get-fee-detail/{fid}', [SuperAdminController::class, 'get_fee_det
 Route::get('sa/status_fee/{fid}/{status}', [SuperAdminController::class, 'status_fee']);
 
 Route::post('sa/payments/process-abd', [SuperAdminController::class, 'process_abd_payment'])->name('pay_abd');
-Route::post('sa/payments/process-dd', [SuperAdminController::class, 'process_dd_payment'])->name('pay_dinner_due');
+Route::post('sa/payments/process-dd', [SuperAdminController::class, 'process_dd_payment'])->name('sa_pay_dinner_due');
 Route::post('sa/payments/process-bl', [SuperAdminController::class, 'process_bl_payment'])->name("pay_building_levy");
 Route::post('sa/payments/process-lwd', [SuperAdminController::class, 'process_lwd_payment'])->name("pay_law_week_due");
 
 Route::get('sa/payments/verify-abd', [SuperAdminController::class, 'verify_abd']);
+Route::get('sa/payments/verify-lwd', [SuperAdminController::class, 'verify_lwd']);
+Route::get('sa/payments/verify-dd', [SuperAdminController::class, 'verify_dd']);
+Route::get('sa/payments/verify-bl', [SuperAdminController::class, 'verify_bl']);
 Route::get('sa/payments/process-op/{fid}', [SuperAdminController::class, 'process_payment']);
 Route::get('sa/payments/verify-op', [SuperAdminController::class, 'verify_op']);
 Route::get('sa/payments/manage-transactions/{viewing_type}', [SuperAdminController::class, 'manage_transactions']);

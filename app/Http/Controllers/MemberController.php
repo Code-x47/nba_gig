@@ -2559,19 +2559,19 @@ class MemberController extends Controller
                     break;
 
                 case 'LWD':
-                    # Get Annual Branch Dues
+                    # Get Law Week Dues
                     $whereData[] = ['transactions.type','=', 'LWD'];
                     $whereData[] = ['transactions.email','=', $this->user_email];
                     break;
 
                      case 'DD':
-                    # Get Annual Branch Dues
+                    # Get Dinner Dues
                     $whereData[] = ['transactions.type','=', 'DD'];
                     $whereData[] = ['transactions.email','=', $this->user_email];
                     break;
 
                      case 'BL':
-                    # Get Annual Branch Dues
+                    # Get Building Levy
                     $whereData[] = ['transactions.type','=', 'BL'];
                     $whereData[] = ['transactions.email','=', $this->user_email];
                     break;

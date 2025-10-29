@@ -1040,152 +1040,14 @@ class SuperAdminController extends Controller
     /* 
     --- Annual Due Payments
     */
-    public function process_abd_payment(Request $request)
-    {
-        
-        if ($_POST) {
-            $year = $request->year;
-
-            $get_ABD_code = $this->get_ABD_code($year);
-
-            $codes = ['code1','code2','code3','code4','code5','code6','code7',];
-
-            if (!in_array($get_ABD_code, $codes)) {
-                return response()->json([
-                    'status'=> $get_ABD_code,
-                ]);
-            }
-
-            $validationData['year'] = 'required';
-
-            $validator = Validator::make($request->all(), $validationData);
-
-            if (!$validator->passes()) {
-                return response()->json(['error'=>$validator->errors()->all()]);
-            }
-
-            $getFee = DB::table('settings')
-                ->where([
-                    ['type','=', 'payments'],
-                    ['pay_code','=', $get_ABD_code],
-                ])
-                ->whereNull('deleted_at')
-                ->get();
-
-            if (!count($getFee)) {
-                return response()->json([
-                    'status'=> "Invalid payment or payment is disabled.",
-                ]);
-            }
-
-            $email = session()->get('email');
-
-            $checkIfPaidBefore = DB::table('transactions')
-                ->where([
-                    ['fee_id','=', $get_ABD_code],
-                    ['type','=', 'ABD'],
-                    ['abd_year','=', $year],
-                    ['email','=', $email],
-                    ['status','=', '1'],
-                ])
-                ->whereNull('deleted_at')
-                ->get();
-
-            if (count($checkIfPaidBefore)) {
-                return response()->json([
-                    'status'=> "Oops! You have already made this payment.",
-                ]);
-            }
-
-            
-            $data_to_hash = $get_ABD_code.$email.date('Y_m_d_i_s');
-            $tx_ref = hash('sha256', $data_to_hash);
-
-            $data = [
-                'tx_ref' => $tx_ref, 
-                'year' => $year, 
-                'code' => $get_ABD_code, 
-                'amount' => $getFee[0]->value, 
-            ];
-            
-            if ($getFee[0]->value <= 0) {
-                return response()->json([
-                    'status'=> "Oops! Invalid amount.",
-                ]);
-            }
-            
-            session($data); //  set tx_ref
     
-            $payAmount = $getFee[0]->value;
-    
-            // 126700 caps AT N2000 for paystack
-            if ($payAmount >= 126700) {
-                $payAmount = $getFee[0]->value;
-            } elseif ($payAmount >= 10000 AND $payAmount <= 120000) {
-                $payAmount = (0.01 * $getFee[0]->value) + $getFee[0]->value;
-            } 
 
-            if($payAmount < 2500){// waive N100 flat fee
-                $final_amt = $payAmount / (1 - 0.015); 
-                $tnx_fee = 0.015 * $payAmount;
-
-                if($tnx_fee > 2000){// capped fee to N2000
-                    $tnx_fee = 2000;
-                    $final_amt = $payAmount + 2000; 
-                }
-
-            }else{// include N100 flat fee
-
-                $final_amt = ($payAmount+100) / (1 - 0.015); 
-                $tnx_fee = 0.015 * ($payAmount+100);
-
-                if($tnx_fee > 2000){// capped fee to N2000
-                    $tnx_fee = 2000;
-                    $final_amt = $payAmount + 2000; 
-                }
-            }
-
-            $TnxData = [
-                'email' => $this->$email,
-                'amount' => round($final_amt+5).'00',
-                'reference' => $tx_ref,
-            ];
-
-            // dd($TnxData);
-
-            // return response()->json([
-            //     'status'=> $TnxData,
-            // ]);
-
-            $statusInitTnx = $this->initiateABD($TnxData);
-            // dd($statusInitTnx);
-
-            if($statusInitTnx['status'] == 'true'){
-                return response()->json([
-                    'status'=> "success",
-                    'data'=> $statusInitTnx['data']['authorization_url'],
-                ]);
-            }else{
-                return response()->json([
-                    'status'=> "Error. Couldn't initiate transaction. Try again.",
-                ]);
-            }
-        }
-
-        return "Server error. Try again";
-        
-    }
-
-
-     /* 
-    --- Dinner Due Payments
-    */
-    public function process_dd_payment(Request $request)
+     public function process_abd_payment(Request $request)
     {
         if ($_POST) {
             $year = $request->year;
 
-            $get_DD_code = $request->code;
+            $get_ABD_code = $request->code;
 
            
 
@@ -1209,8 +1071,8 @@ class SuperAdminController extends Controller
 
             $checkIfPaidBefore = DB::table('transactions')
                 ->where([
-                    ['fee_id','=', $get_DD_code],
-                    ['type','=', 'DD'],
+                    ['fee_id','=', $get_ABD_code],
+                    ['type','=', 'ABD'],
                     ['abd_year','=', $year],
                     ['email','=', $email],
                     ['status','=', '1'],
@@ -1225,13 +1087,13 @@ class SuperAdminController extends Controller
             } 
 
            
-            $data_to_hash = $get_DD_code.$email.date('Y_m_d_i_s');
+            $data_to_hash = $get_ABD_code.$email.date('Y_m_d_i_s');
             $tx_ref = hash('sha256', $data_to_hash);
 
             $data = [
                 'tx_ref' => $tx_ref, 
                 'year' => $year, 
-                'code' => $get_DD_code, 
+                'code' => $get_ABD_code, 
                 'amount' => $getFee
             ];
             
@@ -1283,6 +1145,7 @@ class SuperAdminController extends Controller
             $statusInitTnx = $this->initiateABD($TnxData);
             // dd($statusInitTnx);
 
+            
             if($statusInitTnx['status'] == 'true'){
                 return response()->json([
                     'status'=> "success",
@@ -1293,9 +1156,143 @@ class SuperAdminController extends Controller
                     'status'=> "Error. Couldn't initiate transaction. Try again.",
                 ]);
             }
+
         }
 
         return "Server error. Try again";
+        
+    }
+
+
+
+
+     /* 
+    --- Dinner Due Payments
+    */
+    
+
+    public function process_dd_payment(Request $request)
+    {
+
+        if ($_POST) {
+            $year = $request->year;
+
+            $get_DD_code = $request->code;
+            $category  = $request->category;
+           
+
+            $validationData['year'] = 'required';
+
+            $validator = Validator::make($request->all(), $validationData);
+
+            if (!$validator->passes()) {
+                return response()->json(['error'=>$validator->errors()->all()]);
+            }
+
+            $getFee = $request->value;
+
+            if (!$getFee) {
+                return response()->json([
+                    'status'=> "Invalid payment or payment is disabled.",
+                ]);
+            }
+
+             $email = session()->get('email');
+
+            $checkIfPaidBefore = DB::table('transactions')
+                ->where([
+                    ['fee_id','=', $get_DD_code],
+                    ['type','=', 'DD'],
+                    ['abd_year','=', $year],
+                    ['email','=', $email],
+                    ['status','=', '1'],
+                ])
+                ->whereNull('deleted_at')
+                ->get();
+
+            if (count($checkIfPaidBefore)) {
+                return response()->json([
+                    'status'=> "Oops! You have already made this payment.",
+                ]);
+            } 
+
+           
+            $data_to_hash = $get_DD_code.$email.date('Y_m_d_i_s');
+            $tx_ref = hash('sha256', $data_to_hash);
+
+            $data = [
+                'tx_ref' => $tx_ref, 
+                'year' => $year, 
+                'code' => $get_DD_code, 
+                'amount' => $getFee,
+                'category' => $category
+            ];
+            
+            if ($getFee <= 0) {
+                return response()->json([
+                    'status'=> "Oops! Invalid amount.",
+                ]);
+            }
+            
+            session($data); //  set tx_ref
+    
+            $payAmount = $getFee;
+    
+            // 126700 caps AT N2000 for paystack
+            if ($payAmount >= 126700) {
+                $payAmount = $getFee;
+            } elseif ($payAmount >= 10000 AND $payAmount <= 120000) {
+                $payAmount = (0.01 * $getFee) + $getFee;
+            }
+
+            if($payAmount < 2500){// waive N100 flat fee
+                $final_amt = $payAmount / (1 - 0.015); 
+                $tnx_fee = 0.015 * $payAmount;
+
+                if($tnx_fee > 2000){// capped fee to N2000
+                    $tnx_fee = 2000;
+                    $final_amt = $payAmount + 2000; 
+                }
+
+            }else{// include N100 flat fee
+
+                $final_amt = ($payAmount+100) / (1 - 0.015); 
+                $tnx_fee = 0.015 * ($payAmount+100);
+
+                if($tnx_fee > 2000){// capped fee to N2000
+                    $tnx_fee = 2000;
+                    $final_amt = $payAmount + 2000; 
+                }
+            }
+
+            $TnxData = [
+                'email' => $email,
+                'amount' => round($final_amt+55).'00',
+                'reference' => $tx_ref,
+            ];
+
+            // dd($TnxData);
+
+            $statusInitTnx = $this->initiateDD($TnxData);
+            // dd($statusInitTnx);
+
+            if($statusInitTnx['status'] == 'true'){
+                return response()->json([
+                    'status'=> "success",
+                    'data'=> $statusInitTnx['data']['authorization_url'],
+                ]);
+            }else{
+                return response()->json([
+                    'status'=> "Error. Couldn't initiate transaction. Try again.",
+                ]);
+            }
+
+
+        }
+
+
+       
+             return "Server error. Try again";
         
     }
 
@@ -1356,7 +1353,8 @@ class SuperAdminController extends Controller
                 'tx_ref' => $tx_ref, 
                 'year' => $year, 
                 'code' => $get_BL_code, 
-                'amount' => $getFee
+                'amount' => $getFee,
+                'category' => $request->category
             ];
             
             if ($getFee <= 0) {
@@ -1404,10 +1402,10 @@ class SuperAdminController extends Controller
 
             // dd($TnxData);
 
-            $statusInitTnx = $this->initiateABD($TnxData);
+            $statusInitTnx = $this->initiateBL($TnxData);
             // dd($statusInitTnx);
 
-            if($statusInitTnx['status'] == 'true'){
+            if($statusInitTnx['status'] == "true"){
                 return response()->json([
                     'status'=> "success",
                     'data'=> $statusInitTnx['data']['authorization_url'],
@@ -1417,22 +1415,23 @@ class SuperAdminController extends Controller
                     'status'=> "Error. Couldn't initiate transaction. Try again.",
                 ]);
             }
+
         }
 
         return "Server error. Try again";
         
     }
 
-
-
     /* 
     ---Law Week Due Payments
     */
+    
+
     public function process_lwd_payment(Request $request)
     {
         if ($_POST) {
             $year = $request->year;
-
+            $category = $request->category;
             $get_LWD_code = $request->code;
 
            
@@ -1480,7 +1479,8 @@ class SuperAdminController extends Controller
                 'tx_ref' => $tx_ref, 
                 'year' => $year, 
                 'code' => $get_LWD_code, 
-                'amount' => $getFee
+                'amount' => $getFee,
+                'category' => $category
             ];
             
             if ($getFee <= 0) {
@@ -1520,6 +1520,8 @@ class SuperAdminController extends Controller
                 }
             }
 
+
+
             $TnxData = [
                 'email' => $email,
                 'amount' => round($final_amt+55).'00',
@@ -1528,9 +1530,9 @@ class SuperAdminController extends Controller
 
             // dd($TnxData);
 
-            $statusInitTnx = $this->initiateABD($TnxData);
+            $statusInitTnx = $this->initiateLWD($TnxData);
             // dd($statusInitTnx);
-
+            
             if($statusInitTnx['status'] == 'true'){
                 return response()->json([
                     'status'=> "success",
@@ -1541,16 +1543,45 @@ class SuperAdminController extends Controller
                     'status'=> "Error. Couldn't initiate transaction. Try again.",
                 ]);
             }
+            // if ($statusInitTnx['status'] == 'true') {
+
+                
+            //     DB::table('transactions')->insert([
+            //         'fee_id' => $get_LWD_code,
+            //         'type' => 'LWD',
+            //         'abd_year' => $year,
+            //         'email' => $email,
+            //         'tx_ref' => $tx_ref,
+            //         'payment_method' => 'Paystack',
+            //         'amount' => $getFee,
+            //         'charged_amount' => round($final_amt + 55),
+            //         'status' => '0', // pending
+            //         'category' => $request->category,
+            //         'sc_number' => null,
+            //         'added_by' => $email,
+            //         'month' => date('F'),
+            //         'created_at' => now(),
+            //         'updated_at' => now(),
+            //     ]);
+
+            // if($statusInitTnx['status'] == 'true'){
+            //     return response()->json([
+            //         'status'=> "success",
+            //         'data'=> $statusInitTnx['data']['authorization_url'],
+            //     ]);
+            // }else{
+            //     return response()->json([
+            //         'status'=> "Error. Couldn't initiate transaction. Try again.",
+            //     ]);
+            // }
         }
+
 
         return "Server error. Try again";
         
     }
 
-
-
-
-
+    
 
     public function initiateABD(Array $TnxData) 
     {
@@ -1596,6 +1627,144 @@ class SuperAdminController extends Controller
         return $result;
     }
 
+
+         public function initiateLWD(Array $TnxData) 
+        {
+            /*
+            --- Paystack Initiate Transaction for FEE Payment
+            */
+
+            if(!count($TnxData)){return "Error. Couldn't initialize transaction. Try again";}
+            if(env('APP_PAYMENT_ENV') == 'test'){
+                $bearer = env('PSTK_TEST_SEC_KEY'); // Test Secret
+                $TnxData['subaccount'] = env('PSTK_TEST_Subaccount');
+            }else{
+                $bearer = env('PSTK_LIVE_SEC_KEY'); // Live Secret
+                $TnxData['subaccount'] = env('PSTK_LIVE_Subaccount');
+            }
+            $url = "https://api.paystack.co/transaction/initialize";
+            $TnxData['callback_url'] = $this->urlHead.'/payments/verify-lwd';
+            $TnxData['currency'] = 'NGN';
+            $TnxData['bearer'] = 'subaccount';
+
+            // return $TnxData;
+
+            $fields_string = http_build_query($TnxData);
+            
+            //open connection
+            $ch = curl_init();
+            
+            //set the url, number of POST vars, POST data
+            curl_setopt($ch,CURLOPT_URL, $url);
+            curl_setopt($ch,CURLOPT_POST, true);
+            curl_setopt($ch,CURLOPT_POSTFIELDS, $fields_string);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                "Authorization: Bearer ".$bearer,
+                "Cache-Control: no-cache",
+            ));
+            
+            //So that curl_exec returns the contents of the cURL; rather than echoing it
+            curl_setopt($ch,CURLOPT_RETURNTRANSFER, true); 
+            
+            //execute post
+            $result = curl_exec($ch);
+            $result = json_decode($result, true);
+            return $result;
+     }
+
+
+
+     public function initiateBL(Array $TnxData) {
+     
+        /*
+        --- Paystack Initiate Transaction for FEE Payment
+        */
+
+        if(!count($TnxData)){return "Error. Couldn't initialize transaction. Try again";}
+        if(env('APP_PAYMENT_ENV') == 'test'){
+            $bearer = env('PSTK_TEST_SEC_KEY'); // Test Secret
+            $TnxData['subaccount'] = env('PSTK_TEST_Subaccount');
+        }else{
+            $bearer = env('PSTK_LIVE_SEC_KEY'); // Live Secret
+            $TnxData['subaccount'] = env('PSTK_LIVE_Subaccount');
+        }
+        $url = "https://api.paystack.co/transaction/initialize";
+        $TnxData['callback_url'] = $this->urlHead.'/payments/verify-bl';
+        $TnxData['currency'] = 'NGN';
+        $TnxData['bearer'] = 'subaccount';
+
+        // return $TnxData;
+
+        $fields_string = http_build_query($TnxData);
+        
+        //open connection
+        $ch = curl_init();
+        
+        //set the url, number of POST vars, POST data
+        curl_setopt($ch,CURLOPT_URL, $url);
+        curl_setopt($ch,CURLOPT_POST, true);
+        curl_setopt($ch,CURLOPT_POSTFIELDS, $fields_string);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            "Authorization: Bearer ".$bearer,
+            "Cache-Control: no-cache",
+        ));
+        
+        //So that curl_exec returns the contents of the cURL; rather than echoing it
+        curl_setopt($ch,CURLOPT_RETURNTRANSFER, true); 
+        
+        //execute post
+        $result = curl_exec($ch);
+        $result = json_decode($result, true);
+        return $result;
+    }
+
+
+
+    public function initiateDD(Array $TnxData) {
+     
+        /*
+        --- Paystack Initiate Transaction for FEE Payment
+        */
+
+        if(!count($TnxData)){return "Error. Couldn't initialize transaction. Try again";}
+        if(env('APP_PAYMENT_ENV') == 'test'){
+            $bearer = env('PSTK_TEST_SEC_KEY'); // Test Secret
+            $TnxData['subaccount'] = env('PSTK_TEST_Subaccount');
+        }else{
+            $bearer = env('PSTK_LIVE_SEC_KEY'); // Live Secret
+            $TnxData['subaccount'] = env('PSTK_LIVE_Subaccount');
+        }
+        $url = "https://api.paystack.co/transaction/initialize";
+        $TnxData['callback_url'] = $this->urlHead.'/payments/verify-dd';
+        $TnxData['currency'] = 'NGN';
+        $TnxData['bearer'] = 'subaccount';
+
+        // return $TnxData;
+
+        $fields_string = http_build_query($TnxData);
+        
+        //open connection
+        $ch = curl_init();
+        
+        //set the url, number of POST vars, POST data
+        curl_setopt($ch,CURLOPT_URL, $url);
+        curl_setopt($ch,CURLOPT_POST, true);
+        curl_setopt($ch,CURLOPT_POSTFIELDS, $fields_string);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            "Authorization: Bearer ".$bearer,
+            "Cache-Control: no-cache",
+        ));
+        
+        //So that curl_exec returns the contents of the cURL; rather than echoing it
+        curl_setopt($ch,CURLOPT_RETURNTRANSFER, true); 
+        
+        //execute post
+        $result = curl_exec($ch);
+        $result = json_decode($result, true);
+        return $result;
+    }
+
+
     public function verify_abd(Request $request) 
     {
         //
@@ -1608,6 +1777,8 @@ class SuperAdminController extends Controller
         $code = session()->get('code');
         $year = session()->get('year');
         $amount = session()->get('amount');
+        $category = session()->get('category');
+
 
         if ($request->trxref == null OR $request->reference == null) {
             $msg = "iziToast.error({
@@ -1687,6 +1858,7 @@ class SuperAdminController extends Controller
                         // dd($result);
                         $insertData = [
                             'fee_id'=> $code,
+                            'category' => $category,
                             'type'=> 'ABD',
                             'abd_year'=> $year,
                             'email'=> $email,
@@ -1698,8 +1870,175 @@ class SuperAdminController extends Controller
                             'added_by'=> $email,
                             'status'=> '1',
                             'month'=> date('Y-m'),
-                            'date_of_payment'=> $this->data_date,
-                            'created_at'=> $this->data_date,
+                            'created_at'=> date('Y-m-d H:i'),
+                        ];
+                        // dd($insertData);
+                        
+                        DB::table('transactions')->insertGetId($insertData); //store payment details
+
+                        session()->forget('tx_ref');
+                        session()->forget('code');
+                        session()->forget('year');
+                        session()->forget('amount');
+
+                        $userAction = $this->full_name." made a payment for [".$getFee[0]->name." - ID:".$code."]";
+                        $actionArray = [
+                            'action'=> $userAction,
+                            'type'=> 'Made Payment',
+                        ];
+                       // $this->insertUserAction($actionArray);
+
+                        $msg = "iziToast.success({
+                            title: 'Great! Your payment has been verified.',
+                            message: '',
+                            position: 'topCenter',
+                            theme: 'light',
+                            timeout: 20000,
+                        });";
+                        session()->flash('message', $msg);
+                        return redirect("sa/payments/manage-transactions/my/ABD");
+                        
+                    }else{
+                        $msg = "iziToast.error({
+                            title: 'Oops! Payment was not successful. Please try again',
+                            position: 'topCenter',
+                            theme: 'light',
+                            timeout: 20000,
+                        });";
+                        session()->flash('message', $msg);
+                        return redirect("sa/payments/make-a-payment");
+                    }
+                }else{
+                    // echo $result['message'];
+                    $msg = "iziToast.error({
+                        title: 'Oops! Payment was not successful. Please try again',
+                        position: 'topCenter',
+                        theme: 'light',
+                        timeout: 20000,
+                    });";
+                    session()->flash('message', $msg);
+                    return redirect("sa/payments/make-a-payment");
+                }
+
+            }else{
+            //print_r($result);
+            // die("Something went wrong while trying to convert the request variable to json. Uncomment the print_r command to see what is in the result variable.");
+            die("Something went wrong while trying to verify payment. Please try again. If you were debited, kindly notify our support team with transaction details including your email used. Support - support@unyva.com");
+            }
+        }else{
+            //var_dump($request);
+            // die("Something went wrong while executing curl. Uncomment the var_dump line above this line to see what the issue is. Please check your CURL command to make sure everything is ok");
+            die("Something went wrong while trying to verify payment. Please try again. If you were debited, kindly notify our support team with transaction details including your email used. Support - support@unyva.com");
+        }
+    }  
+
+
+
+     public function verify_lwd(Request $request) {
+    
+        //
+        //Paystack verification for Fee payment
+        //
+        // dd($_GET);
+
+        $email = session()->get('email');
+        $tx_ref = session()->get('tx_ref');
+        $code = session()->get('code');
+        $year = session()->get('year');
+        $amount = session()->get('amount');
+        $category = session()->get('category');
+
+        if ($request->trxref == null OR $request->reference == null) {
+            $msg = "iziToast.error({
+                title: 'Oops! Error. Invalid Verification. Payment wasn\'t successful. Try again.',
+                position: 'topCenter',
+                theme: 'light',
+                timeout: 20000,
+            });";
+            session()->flash('message', $msg);
+            return redirect(url()->previous());
+        }
+
+        $getFee = DB::table('settings')
+            ->where([
+                ['type','=', 'payments'],
+                ['pay_code','=', $code],
+            ])
+            ->whereNull('deleted_at')
+            ->get();
+
+        if (!count($getFee)) {
+            $msg = 'iziToast.error({ message: "<b>Invalid payment or payment is disabled.</b>", position: "topCenter", theme: "light", timeout:10000 })';
+            session()->flash('message', $msg);
+            return redirect(url()->previous());
+        }
+
+        $get_payment = DB::table('transactions')
+            ->where([
+                ['fee_id','=', $code],
+                ['type','=', 'LWD'],
+                ['abd_year','=', $year],
+                ['email','=', $email],
+                ['tx_ref','=', $request->trxref],
+                ['status','=', '1'],
+            ])
+            ->whereNull('deleted_at')
+            ->get();
+
+
+        if (count($get_payment)) {
+            $msg = "iziToast.error({
+                title: 'Oops! Error. Duplicate Payment. Check and try again.',
+                position: 'topCenter',
+                theme: 'light',
+                timeout: 20000,
+            });";
+            session()->flash('message', $msg);
+            return redirect(url()->previous());
+        }
+
+        $result = array();
+        //The parameter after verify/ is the transaction reference to be verified
+        $url = 'https://api.paystack.co/transaction/verify/'.$request->trxref;
+        if(env('APP_PAYMENT_ENV') == 'test'){
+            $bearer = env('PSTK_TEST_SEC_KEY'); // Test Secret
+        }else{
+            $bearer = env('PSTK_LIVE_SEC_KEY'); // Live Secret
+        }
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+        curl_setopt(
+        $ch, CURLOPT_HTTPHEADER, [
+            'Authorization: Bearer '.$bearer] //
+        );
+        $request2 = curl_exec($ch);
+        curl_close($ch);
+
+        if ($request2) {
+            $result = json_decode($request2, true);
+            // print_r($result);
+            if($result){
+                if($result['data']){
+                    //something came in
+                    if($result['data']['status'] == 'success'){
+                        // the transaction was successful, you can deliver value
+                        // dd($result);
+                        $insertData = [
+                            'fee_id'=> $code,
+                            'type'=> 'LWD',
+                            'category' => $category,
+                            'abd_year'=> $year,
+                            'email'=> $email,
+                            'tx_ref'=> $tx_ref,
+                            'transaction_id'=> $result['data']['id'],
+                            'payment_method'=> $result['data']['channel'],
+                            'amount'=> $amount,
+                            'charged_amount'=> ($result['data']['requested_amount']/100),
+                            'added_by'=> $email,
+                            'status'=> '1',
+                            'month'=> date('Y-m'),
+                            'created_at'=> date('Y-m-d H:i'),
                         ];
                         // dd($insertData);
                         
@@ -1752,16 +2091,356 @@ class SuperAdminController extends Controller
             }else{
             //print_r($result);
             // die("Something went wrong while trying to convert the request variable to json. Uncomment the print_r command to see what is in the result variable.");
-            die("Something went wrong while trying to verify payment. Please try again. If you were debited, kindly notify our support team with transaction details including your email used. Support - support@nbaenugu.org.ng");
+            die("Something went wrong while trying to verify payment. Please try again. If you were debited, kindly notify our support team with transaction details including your email used. Support - support@unyva.com");
             }
         }else{
             //var_dump($request);
             // die("Something went wrong while executing curl. Uncomment the var_dump line above this line to see what the issue is. Please check your CURL command to make sure everything is ok");
-            die("Something went wrong while trying to verify payment. Please try again. If you were debited, kindly notify our support team with transaction details including your email used. Support - support@nbaenugu.org.ng");
+            die("Something went wrong while trying to verify payment. Please try again. If you were debited, kindly notify our support team with transaction details including your email used. Support - support@unyva.com");
         }
     }  
 
 
+
+
+    public function verify_bl(Request $request) {
+    
+        //
+        //Paystack verification for Fee payment
+        //
+        // dd($_GET);
+
+        $email = session()->get('email');
+        $tx_ref = session()->get('tx_ref');
+        $code = session()->get('code');
+        $year = session()->get('year');
+        $amount = session()->get('amount');
+        $category = session()->get('category');
+
+        if ($request->trxref == null OR $request->reference == null) {
+            $msg = "iziToast.error({
+                title: 'Oops! Error. Invalid Verification. Payment wasn\'t successful. Try again.',
+                position: 'topCenter',
+                theme: 'light',
+                timeout: 20000,
+            });";
+            session()->flash('message', $msg);
+            return redirect(url()->previous());
+        }
+
+        $getFee = DB::table('settings')
+            ->where([
+                ['type','=', 'payments'],
+                ['pay_code','=', $code],
+            ])
+            ->whereNull('deleted_at')
+            ->get();
+
+        if (!count($getFee)) {
+            $msg = 'iziToast.error({ message: "<b>Invalid payment or payment is disabled.</b>", position: "topCenter", theme: "light", timeout:10000 })';
+            session()->flash('message', $msg);
+            return redirect(url()->previous());
+        }
+
+        $get_payment = DB::table('transactions')
+            ->where([
+                ['fee_id','=', $code],
+                ['type','=', 'BL'],
+                ['abd_year','=', $year],
+                ['email','=', $email],
+                ['tx_ref','=', $request->trxref],
+                ['status','=', '1'],
+            ])
+            ->whereNull('deleted_at')
+            ->get();
+
+
+        if (count($get_payment)) {
+            $msg = "iziToast.error({
+                title: 'Oops! Error. Duplicate Payment. Check and try again.',
+                position: 'topCenter',
+                theme: 'light',
+                timeout: 20000,
+            });";
+            session()->flash('message', $msg);
+            return redirect(url()->previous());
+        }
+
+        $result = array();
+        //The parameter after verify/ is the transaction reference to be verified
+        $url = 'https://api.paystack.co/transaction/verify/'.$request->trxref;
+        if(env('APP_PAYMENT_ENV') == 'test'){
+            $bearer = env('PSTK_TEST_SEC_KEY'); // Test Secret
+        }else{
+            $bearer = env('PSTK_LIVE_SEC_KEY'); // Live Secret
+        }
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+        curl_setopt(
+        $ch, CURLOPT_HTTPHEADER, [
+            'Authorization: Bearer '.$bearer] //
+        );
+        $request2 = curl_exec($ch);
+        curl_close($ch);
+
+        if ($request2) {
+            $result = json_decode($request2, true);
+            // print_r($result);
+            if($result){
+                if($result['data']){
+                    //something came in
+                    if($result['data']['status'] == 'success'){
+                        // the transaction was successful, you can deliver value
+                        // dd($result);
+                        $insertData = [
+                            'fee_id'=> $code,
+                            'type'=> 'BL',
+                            'category' => $category,
+                            'abd_year'=> $year,
+                            'email'=> $email,
+                            'tx_ref'=> $tx_ref,
+                            'transaction_id'=> $result['data']['id'],
+                            'payment_method'=> $result['data']['channel'],
+                            'amount'=> $amount,
+                            'charged_amount'=> ($result['data']['requested_amount']/100),
+                            'added_by'=> $email,
+                            'status'=> '1',
+                            'month'=> date('Y-m'),
+                            'created_at'=> date('Y-m-d H:i'),
+                        ];
+                        // dd($insertData);
+                        
+                        DB::table('transactions')->insertGetId($insertData); //store payment details
+
+                        session()->forget('tx_ref');
+                        session()->forget('code');
+                        session()->forget('year');
+                        session()->forget('amount');
+
+                        $userAction = $this->full_name." made a payment for [".$getFee[0]->name." - ID:".$code."]";
+                        $actionArray = [
+                            'action'=> $userAction,
+                            'type'=> 'Made Payment',
+                        ];
+                        $this->insertUserAction($actionArray);
+
+                        $msg = "iziToast.success({
+                            title: 'Great! Your payment has been verified.',
+                            message: '',
+                            position: 'topCenter',
+                            theme: 'light',
+                            timeout: 20000,
+                        });";
+                        session()->flash('message', $msg);
+                        return redirect("sa/payments/manage-transactions/my/ABD");
+                        
+                    }else{
+                        $msg = "iziToast.error({
+                            title: 'Oops! Payment was not successful. Please try again',
+                            position: 'topCenter',
+                            theme: 'light',
+                            timeout: 20000,
+                        });";
+                        session()->flash('message', $msg);
+                        return redirect("sa/payments/make-a-payment");
+                    }
+                }else{
+                    // echo $result['message'];
+                    $msg = "iziToast.error({
+                        title: 'Oops! Payment was not successful. Please try again',
+                        position: 'topCenter',
+                        theme: 'light',
+                        timeout: 20000,
+                    });";
+                    session()->flash('message', $msg);
+                    return redirect("sa/payments/make-a-payment");
+                }
+
+            }else{
+            //print_r($result);
+            // die("Something went wrong while trying to convert the request variable to json. Uncomment the print_r command to see what is in the result variable.");
+            die("Something went wrong while trying to verify payment. Please try again. If you were debited, kindly notify our support team with transaction details including your email used. Support - support@unyva.com");
+            }
+        }else{
+            //var_dump($request);
+            // die("Something went wrong while executing curl. Uncomment the var_dump line above this line to see what the issue is. Please check your CURL command to make sure everything is ok");
+            die("Something went wrong while trying to verify payment. Please try again. If you were debited, kindly notify our support team with transaction details including your email used. Support - support@unyva.com");
+        }
+    }  
+
+
+    public function verify_dd(Request $request) {
+    
+        //
+        //Paystack verification for Fee payment
+        //
+        // dd($_GET);
+
+        $email = session()->get('email');
+        $tx_ref = session()->get('tx_ref');
+        $code = session()->get('code');
+        $year = session()->get('year');
+        $amount = session()->get('amount');
+        $category = session()->get('category');
+
+        if ($request->trxref == null OR $request->reference == null) {
+            $msg = "iziToast.error({
+                title: 'Oops! Error. Invalid Verification. Payment wasn\'t successful. Try again.',
+                position: 'topCenter',
+                theme: 'light',
+                timeout: 20000,
+            });";
+            session()->flash('message', $msg);
+            return redirect(url()->previous());
+        }
+
+        $getFee = DB::table('settings')
+            ->where([
+                ['type','=', 'payments'],
+                ['pay_code','=', $code],
+            ])
+            ->whereNull('deleted_at')
+            ->get();
+
+        if (!count($getFee)) {
+            $msg = 'iziToast.error({ message: "<b>Invalid payment or payment is disabled.</b>", position: "topCenter", theme: "light", timeout:10000 })';
+            session()->flash('message', $msg);
+            return redirect(url()->previous());
+        }
+
+        $get_payment = DB::table('transactions')
+            ->where([
+                ['fee_id','=', $code],
+                ['type','=', 'DD'],
+                ['abd_year','=', $year],
+                ['email','=', $email],
+                ['tx_ref','=', $request->trxref],
+                ['status','=', '1'],
+            ])
+            ->whereNull('deleted_at')
+            ->get();
+
+
+        if (count($get_payment)) {
+            $msg = "iziToast.error({
+                title: 'Oops! Error. Duplicate Payment. Check and try again.',
+                position: 'topCenter',
+                theme: 'light',
+                timeout: 20000,
+            });";
+            session()->flash('message', $msg);
+            return redirect(url()->previous());
+        }
+
+        $result = array();
+        //The parameter after verify/ is the transaction reference to be verified
+        $url = 'https://api.paystack.co/transaction/verify/'.$request->trxref;
+        if(env('APP_PAYMENT_ENV') == 'test'){
+            $bearer = env('PSTK_TEST_SEC_KEY'); // Test Secret
+        }else{
+            $bearer = env('PSTK_LIVE_SEC_KEY'); // Live Secret
+        }
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+        curl_setopt(
+        $ch, CURLOPT_HTTPHEADER, [
+            'Authorization: Bearer '.$bearer] //
+        );
+        $request2 = curl_exec($ch);
+        curl_close($ch);
+
+        if ($request2) {
+            $result = json_decode($request2, true);
+            // print_r($result);
+            if($result){
+                if($result['data']){
+                    //something came in
+                    if($result['data']['status'] == 'success'){
+                        // the transaction was successful, you can deliver value
+                        // dd($result);
+                        $insertData = [
+                            'fee_id'=> $code,
+                            'type'=> 'DD',
+                            'category' => $category,
+                            'abd_year'=> $year,
+                            'email'=> $email,
+                            'tx_ref'=> $tx_ref,
+                            'transaction_id'=> $result['data']['id'],
+                            'payment_method'=> $result['data']['channel'],
+                            'amount'=> $amount,
+                            'charged_amount'=> ($result['data']['requested_amount']/100),
+                            'added_by'=> $email,
+                            'status'=> '1',
+                            'month'=> date('Y-m'),
+                            'created_at'=> date('Y-m-d H:i'),
+                        ];
+                        // dd($insertData);
+                        
+                        DB::table('transactions')->insertGetId($insertData); //store payment details
+
+                        session()->forget('tx_ref');
+                        session()->forget('code');
+                        session()->forget('year');
+                        session()->forget('amount');
+
+                        $userAction = $this->full_name." made a payment for [".$getFee[0]->name." - ID:".$code."]";
+                        $actionArray = [
+                            'action'=> $userAction,
+                            'type'=> 'Made Payment',
+                        ];
+                        $this->insertUserAction($actionArray);
+
+                        $msg = "iziToast.success({
+                            title: 'Great! Your payment has been verified.',
+                            message: '',
+                            position: 'topCenter',
+                            theme: 'light',
+                            timeout: 20000,
+                        });";
+                        session()->flash('message', $msg);
+                        return redirect("sa/payments/manage-transactions/my/ABD");
+                        
+                    }else{
+                        $msg = "iziToast.error({
+                            title: 'Oops! Payment was not successful. Please try again',
+                            position: 'topCenter',
+                            theme: 'light',
+                            timeout: 20000,
+                        });";
+                        session()->flash('message', $msg);
+                        return redirect("sa/payments/make-a-payment");
+                    }
+                }else{
+                    // echo $result['message'];
+                    $msg = "iziToast.error({
+                        title: 'Oops! Payment was not successful. Please try again',
+                        position: 'topCenter',
+                        theme: 'light',
+                        timeout: 20000,
+                    });";
+                    session()->flash('message', $msg);
+                    return redirect("sa/payments/make-a-payment");
+                }
+
+            }else{
+            //print_r($result);
+            // die("Something went wrong while trying to convert the request variable to json. Uncomment the print_r command to see what is in the result variable.");
+            die("Something went wrong while trying to verify payment. Please try again. If you were debited, kindly notify our support team with transaction details including your email used. Support - support@unyva.com");
+            }
+        }else{
+            //var_dump($request);
+            // die("Something went wrong while executing curl. Uncomment the var_dump line above this line to see what the issue is. Please check your CURL command to make sure everything is ok");
+            die("Something went wrong while trying to verify payment. Please try again. If you were debited, kindly notify our support team with transaction details including your email used. Support - support@unyva.com");
+        }
+    }  
+
+
+
+
+
+     
     /* 
     --- Other Payments
     */
@@ -2327,6 +3006,25 @@ class SuperAdminController extends Controller
                 case 'ABD':
                     # Get Annual Branch Dues
                     $whereData[] = ['transactions.type','=', 'ABD'];
+                    $whereData[] = ['transactions.email','=', $this->user_email];
+                    break;
+
+                case 'LWD':
+                    # Get Law Week Dues
+                    $whereData[] = ['transactions.type','=', 'LWD'];
+                    $whereData[] = ['transactions.email','=', $this->user_email];
+                    break;
+
+                case 'DD':
+                    # Get Dinner Dues
+                    $whereData[] = ['transactions.type','=', 'DD'];
+                    $whereData[] = ['transactions.email','=', $this->user_email];
+                    break;
+
+                case 'BL':
+                    # Get Building Levy
+                    $whereData[] = ['transactions.type','=', 'BL'];
+                    $whereData[] = ['transactions.email','=', $this->user_email];
                     break;
 
                 case 'OP':

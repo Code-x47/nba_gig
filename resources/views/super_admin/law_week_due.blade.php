@@ -242,6 +242,7 @@
             </div>
             <div class="modal-body">
                 <form id="payDue-form" class="row g-3">
+                    @csrf
                     <div class="col-12">
                         <h6>Selected Category</h6>
                         <select name="year" class="form-select year">

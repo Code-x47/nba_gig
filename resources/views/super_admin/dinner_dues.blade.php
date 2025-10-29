@@ -3,6 +3,7 @@
 @section('content')
 <?php use \App\Http\Controllers\Controller;?>
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <style>
     .select2-container{
         z-index: 9999;
@@ -239,7 +240,8 @@
                 </button>
             </div>
             <div class="modal-body">
-                <form id="payDue-form" class="row g-3">
+                <form id="payDue-form" method="post" action="{{ route('sa_pay_dinner_due') }}" class="row g-3">
+                    @csrf
                     <div class="col-12">
                         <h6>Selected Category</h6>
                         <select name="year" class="form-select year">
@@ -458,7 +460,8 @@
             var formData = new FormData(form);
 
             $.post({
-                url: "{{$urlHead.'/payments/process-dd'}}",
+                url: "{{route('sa_pay_dinner_due')}}",
+                //url: "{{$urlHead.'/payments/process-dd'}}",
                 data: formData,
                 cache: false,
                 contentType: false,
@@ -500,7 +503,16 @@
         }
 
 
-    })
+
+
+
+
+
+
+     })
+
+
+   
 
 
     function formatYear(state) {
