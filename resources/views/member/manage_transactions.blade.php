@@ -5,7 +5,10 @@
 
 $ptypes = [
     'ABD'=>'Annual Branch Dues',
-    'OP'=>'Other Payments',
+    'LWD' => 'Law Week Dues',
+     'DD' => 'Dinner Dues',
+     'BL' => 'Building Levy',
+    'OP'=>'Other Payments'
 ];
 
 ?>
@@ -93,6 +96,9 @@ $ptypes = [
                                         <select style="font-size: 12px;" id="payment_type" class="form-select">
                                             <option selected="">All Payment Type</option>
                                             <option <?php echo ($payment_type=='ABD') ? 'selected' : '' ; ?> value="ABD">Annual Branch Dues</option>
+                                            <option <?php echo ($payment_type=='LWD') ? 'selected' : '' ; ?> value="LWD">Law Week Dues</option>
+                                            <option <?php echo ($payment_type=='DD') ? 'selected' : '' ; ?> value="DD">Dinner Dues</option>
+                                            <option <?php echo ($payment_type=='BL') ? 'selected' : '' ; ?> value="BL">Building Levy</option>
                                             <option <?php echo ($payment_type=='OP') ? 'selected' : '' ; ?> value="OP">Other Payments</option>
                                         </select>
                                     </div>
@@ -149,6 +155,19 @@ $ptypes = [
                                                             @if($txn->type == 'ABD')
                                                                 <span>{{$txn->abd_year}}</span>
                                                             @endif
+
+                                                              @if($txn->type == 'LWD')
+                                                                <span>{{$txn->abd_year}}</span>
+                                                             @endif
+
+                                                              @if($txn->type == 'DD')
+                                                                <span>{{$txn->abd_year}}</span>
+                                                             @endif
+
+
+                                                              @if($txn->type == 'BL')
+                                                                <span>{{$txn->abd_year}}</span>
+                                                             @endif
 														</div>
 													</div>
 												</td>

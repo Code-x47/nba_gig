@@ -128,6 +128,9 @@ Route::post('m/payments/process-dd', [MemberController::class, 'process_dd_payme
 Route::post('m/payments/process-bl', [MemberController::class, 'process_bl_payment'])->name("pay_building_levy");
 Route::post('m/payments/process-lwd', [MemberController::class, 'process_lwd_payment'])->name("pay_law_week_due");
 Route::get('m/payments/verify-abd', [MemberController::class, 'verify_abd']);
+Route::get('m/payments/verify-lwd', [MemberController::class, 'verify_lwd']);
+Route::get('m/payments/verify-bl', [MemberController::class, 'verify_bl']);
+Route::get('m/payments/verify-dd', [MemberController::class, 'verify_dd']);
 Route::get('m/payments/process-op/{fid}', [MemberController::class, 'process_payment']);
 Route::get('m/payments/verify-op', [MemberController::class, 'verify_op']);
 Route::get('m/payments/manage-transactions/', [MemberController::class, 'manage_transactions']);
